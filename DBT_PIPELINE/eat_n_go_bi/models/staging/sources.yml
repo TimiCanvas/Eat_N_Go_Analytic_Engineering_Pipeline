@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: raw
+    database: DB_EAT_N_GO
+    schema: RAW
+    tables:
+      - name: JSON_CUSTOMERS
+      - name: JSON_PRODUCTS
+      - name: JSON_STORES
+      - name: JSON_ORDERS
+      - name: JSON_ORDER_ITEMS
+      - name: JSON_DELIVERIES

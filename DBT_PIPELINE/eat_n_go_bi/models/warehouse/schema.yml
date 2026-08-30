@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: fact_orders
+    description: "Order header fact table. Grain: 1 row per order."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: store_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_store')
+              field: store_key
+      - name: total_amount_ngn
+        tests:
+          - not_null
+          #Negative revenue check
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: true
+              
+  - name: fact_order_items
+    description: "Order line item fact table. Grain: 1 row per product per order."
+    columns:
+      - name: order_item_key
+        tests:
+          - unique
+          - not_null
+      - name: order_key
+        tests:
+          - relationships:
+              to: ref('fact_orders')
+              field: order_key
+      - name: line_total_ngn
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+
+  - name: dim_store
+    description: "Store master data. Includes derived column for store size category."
+    columns:
+      - name: store_key
+        tests:
+          - unique
+          - not_null
+      - name: store_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_customer
+    description: "Customer master data. Includes derived column for New vs Returning status."
+    columns:
+      - name: customer_key
+        tests:
+          - unique
+          - not_null
+      - name: customer_type
+        tests:
+          # Validate the new/returning logic didn't create nulls
+          - not_null
+          - accepted_values:
+              values: ['New', 'Returning']
+
+  - name: stg_orders
+    description: "Staging table. Tests for source profiling issues."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+    # Custom test for missing delivery records
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "is_delivery_order = FALSE OR order_id IN (SELECT order_id FROM {{ ref('stg_deliveries') }})"
+          config:
+            severity: warn
+            error_if: ">5"
